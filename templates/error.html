@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{.Title}} - EasyDown</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background: #f5f7fa; color: #333; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+.card { background: #fff; border-radius: 12px; box-shadow: 0 4px 24px rgba(0,0,0,0.08); padding: 40px; max-width: 480px; width: 90%; text-align: center; }
+.icon-wrap { margin-bottom: 16px; }
+h1 { font-size: 20px; font-weight: 600; margin-bottom: 12px; }
+p { color: #666; font-size: 15px; line-height: 1.6; margin-bottom: 24px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 28px; border-radius: 8px; font-size: 15px; font-weight: 500; text-decoration: none; background: #1976d2; color: #fff; transition: background .2s; }
+.btn:hover { background: #1565c0; }
+</style>
+</head>
+<body>
+<div class="card">
+<div class="icon-wrap">
+<svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="#d32f2f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+  <line x1="12" y1="9" x2="12" y2="13"/>
+  <line x1="12" y1="17" x2="12.01" y2="17"/>
+</svg>
+</div>
+<h1>{{.Title}}</h1>
+<p>{{.Message}}</p>
+{{if .BackURL}}
+<a class="btn" href="{{.BackURL}}">
+<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <line x1="18" y1="12" x2="5" y2="12"/>
+  <polyline points="12 18 5 12 12 6"/>
+</svg>
+{{.BackLabel}}
+</a>
+{{end}}
+</div>
+</body>
+</html>

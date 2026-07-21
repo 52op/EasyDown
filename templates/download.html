@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>文件下载 - EasyDown</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background: #f5f7fa; color: #333; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+.card { background: #fff; border-radius: 12px; box-shadow: 0 4px 24px rgba(0,0,0,0.08); padding: 40px; max-width: 480px; width: 90%; text-align: center; }
+.icon-wrap { margin-bottom: 16px; }
+h1 { font-size: 20px; font-weight: 600; margin-bottom: 8px; word-break: break-all; }
+.detail { color: #888; font-size: 14px; margin-bottom: 24px; }
+.error-msg { background: #fff0f0; color: #d32f2f; padding: 10px 16px; border-radius: 8px; font-size: 14px; margin-bottom: 20px; border: 1px solid #ffcdd2; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.form-group { margin-bottom: 16px; }
+input[type="password"] { width: 100%; padding: 12px 16px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 15px; outline: none; transition: border-color .2s; }
+input[type="password"]:focus { border-color: #1976d2; }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 32px; border-radius: 8px; font-size: 15px; font-weight: 500; cursor: pointer; border: none; transition: background .2s, transform .1s; text-decoration: none; }
+.btn:active { transform: scale(0.97); }
+.btn-primary { background: #1976d2; color: #fff; }
+.btn-primary:hover { background: #1565c0; }
+.btn-success { background: #388e3c; color: #fff; }
+.btn-success:hover { background: #2e7d32; }
+.download-link { margin-top: 20px; }
+.token-hint { font-size: 13px; color: #888; margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+</style>
+</head>
+<body>
+<div class="card">
+<div class="icon-wrap">
+<svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="#1976d2" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+  <polyline points="14 2 14 8 20 8"/>
+  <line x1="16" y1="13" x2="8" y2="13"/>
+  <line x1="16" y1="17" x2="8" y2="17"/>
+  <polyline points="10 9 9 9 8 9"/>
+</svg>
+</div>
+<h1>{{.File.Filename}}</h1>
+<div class="detail">{{formatSize .File.Size}}</div>
+
+{{if .HasError}}
+<div class="error-msg">
+<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#d32f2f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="12" r="10"/>
+  <line x1="15" y1="9" x2="9" y2="15"/>
+  <line x1="9" y1="9" x2="15" y2="15"/>
+</svg>
+密码错误，请重新输入
+</div>
+{{end}}
+
+{{if .Token}}
+<div class="download-link">
+<a class="btn btn-success" href="/d/{{.File.ID}}/dl/{{.Token}}">
+<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+  <polyline points="7 10 12 15 17 10"/>
+  <line x1="12" y1="15" x2="12" y2="3"/>
+</svg>
+下载文件
+</a>
+</div>
+<div class="token-hint">
+<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#888" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="12" r="10"/>
+  <polyline points="12 6 12 12 16 14"/>
+</svg>
+该下载链接有效期为 {{.File.TokenExpireSecs}} 秒，过期后请刷新页面重新获取
+</div>
+{{else if .NeedsPwd}}
+<form method="post" action="/d/{{.File.ID}}">
+<div class="form-group">
+<input type="password" name="password" placeholder="请输入下载密码" required autofocus>
+</div>
+<button class="btn btn-primary" type="submit">
+<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+  <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+</svg>
+验证密码并下载
+</button>
+</form>
+{{end}}
+</div>
+</body>
+</html>

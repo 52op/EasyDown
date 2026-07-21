@@ -1,0 +1,75 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        goos: [linux, windows]
+        goarch: [amd64]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+
+      - name: Build
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          ext=""
+          if [ "${{ matrix.goos }}" = "windows" ]; then ext=".exe"; fi
+          go build -ldflags="-s -w" -o "easydown-${{ matrix.goos }}-${{ matrix.goarch }}${ext}"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: easydown-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: easydown-${{ matrix.goos }}-${{ matrix.goarch }}*
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: EasyDown ${{ github.ref_name }}
+          body: |
+            ## EasyDown ${{ github.ref_name }}
+
+            下载对应平台的二进制文件，直接运行即可。
+
+            ### 使用说明
+
+            ```bash
+            # Windows
+            easydown-windows-amd64.exe
+
+            # Linux
+            chmod +x easydown-linux-amd64
+            ./easydown-linux-amd64
+            ```
+
+            首次运行会自动生成 `config.json`，默认管理员用户名 `letvar`，密码 `it0731.cn`。
+
+            > 管理后台: http://localhost:8080/admin/
+          files: |
+            artifacts/*/*

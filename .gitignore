@@ -1,0 +1,27 @@
+# 可执行文件
+easydown.exe
+easydown
+
+# 运行时生成的目录和文件
+uploads/
+config.json
+data.json
+
+# 临时文件
+temp/
+*.log
+*.zip
+
+# Go 缓存
+vendor/
+
+# 开发工具
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# 系统文件
+Thumbs.db
+.DS_Store
