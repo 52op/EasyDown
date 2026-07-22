@@ -42,6 +42,16 @@ h1 { font-size: 22px; font-weight: 600; margin-bottom: 8px; }
 </div>
 {{end}}
 
+{{if .SSOLoginURL}}
+<a style="display:inline-flex;align-items:center;gap:8px;padding:12px 36px;border-radius:8px;font-size:15px;font-weight:500;cursor:pointer;border:2px solid #1976d2;background:#fff;color:#1976d2;width:100%;justify-content:center;text-decoration:none;margin-bottom:20px;transition:background .2s;" href="{{.SSOLoginURL}}" onmouseover="this.style.background='#f0f6ff'" onmouseout="this.style.background='#fff'">
+<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#1976d2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+  <polyline points="10 17 15 12 10 7"/>
+  <line x1="15" y1="12" x2="3" y2="12"/>
+</svg>
+GoAuth SSO 登录
+</a>
+{{else}}
 <form method="post" action="/admin/login">
 <div class="form-group">
 <label for="username">用户名</label>
@@ -60,6 +70,7 @@ h1 { font-size: 22px; font-weight: 600; margin-bottom: 8px; }
 登 录
 </button>
 </form>
+{{end}}
 </div>
 </body>
 </html>

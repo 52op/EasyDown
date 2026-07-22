@@ -10,6 +10,7 @@ import (
 type FileRecord struct {
 	ID              string    `json:"id"`
 	Filename        string    `json:"filename"`
+	Alias           string    `json:"alias"`
 	StoredPath      string    `json:"stored_path"`
 	Size            int64     `json:"size"`
 	PasswordHash    string    `json:"password_hash"`
@@ -76,6 +77,13 @@ func (s *FileStore) Delete(id string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.Files, id)
+	_ = s.saveLocked()
+}
+
+func (s *FileStore) Update(record *FileRecord) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.Files[record.ID] = record
 	_ = s.saveLocked()
 }
 

@@ -68,14 +68,20 @@ func main() {
 	r.POST("/d/:id", srv.handleVerifyPassword)
 	r.GET("/d/:id/dl/:token", srv.handleDownloadFile)
 
+	r.GET("/admin", srv.handleAdminLogin)
+
 	admin := r.Group("/admin", adminAuth(cfg))
 	admin.GET("/login", srv.handleAdminLogin)
 	admin.POST("/login", srv.handleAdminLogin)
 	admin.GET("/logout", srv.handleAdminLogout)
 	admin.GET("/", srv.handleAdminPage)
 	admin.POST("/upload", srv.handleAdminUpload)
+	admin.POST("/update/:id", srv.handleAdminUpdate)
+	admin.POST("/reupload/:id", srv.handleAdminReupload)
 	admin.POST("/delete/:id", srv.handleAdminDelete)
 	admin.POST("/settings", srv.handleAdminSettings)
+
+	r.GET("/sso/v", srv.handleSSOCallback)
 
 	addr := fmt.Sprintf(":%d", cfg.Port)
 	dir, _ := os.Getwd()

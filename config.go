@@ -18,6 +18,13 @@ type AppConfig struct {
 	DataFile          string `json:"data_file"`
 	TokenSecret       string `json:"token_secret"`
 	DefaultTTL        int    `json:"default_ttl"`
+	AuthMode          string `json:"auth_mode"`
+	SSOIssuer         string `json:"sso_issuer"`
+	SSOPublicKey      string `json:"sso_public_key"`
+	SSOCookieName     string `json:"sso_cookie_name"`
+	SSOAdminEmail     string `json:"sso_admin_email"`
+	SSOClientID       string `json:"sso_client_id"`
+	DownloadBaseURL   string `json:"download_base_url"`
 }
 
 func defaultAdminPasswordHash() string {
@@ -35,6 +42,8 @@ func NewAppConfig(path string) *AppConfig {
 		c.DataFile = "data.json"
 		c.TokenSecret = generateID()
 		c.DefaultTTL = 300
+		c.AuthMode = "standalone"
+		c.SSOCookieName = "_goauth_token"
 		c.Save()
 	} else {
 		c.Load()
@@ -100,5 +109,12 @@ func (c *AppConfig) SetDefaultTTL(ttl int) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.DefaultTTL = ttl
+	_ = c.saveLocked()
+}
+
+func (c *AppConfig) SetDownloadBaseURL(url string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.DownloadBaseURL = url
 	_ = c.saveLocked()
 }

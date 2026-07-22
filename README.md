@@ -1,112 +1,55 @@
 # EasyDown
 
-轻量级文件下载服务器。上传文件 → 生成有时效的下载链接，支持密码保护。
+轻量级自托管文件分享服务，单文件二进制部署，开箱即用。
 
-## 场景
+## 特点
 
-把下载链接放在静态 HTML 页面（个人博客、公司官网）中，用户点击后：
+- **极简部署** — 单个 Go 编译产物，无外部依赖，下载即运行
+- **临时链接** — 生成带有效期的下载链接，过期后需重新获取
+- **密码保护** — 可为每个文件单独设置下载密码
+- **文件别名** — 用自定义名称隐藏真实文件名，保护隐私
+- **链接复用** — 文件内容更新后重新上传，下载链接保持不变
+- **管理后台** — Web 界面管理文件，支持别名/密码/有效期在线编辑
+- **SSO 集成** — 支持 GoAuth 统一认证登录（可选）
+- **Cloudflare 友好** — 全页面渲染，无 302 跳转，可在 Cloudflare 代理下正常工作
+- **轻量资源** — ~20MB 内存占用，适合低配 VPS 或嵌入式设备
 
-- **无密码** → 自动生成短期 Token → 直接下载（用户无感知）
-- **有密码** → 输入密码 → 生成短期 Token → 下载
+## 适用场景
 
-Token 过期后用户刷新原页面即可重新获取，原入口链接永久有效。
+- **个人文件分享** — 替代 WeTransfer、奶牛快传等临时文件分享服务
+- **软件分发** — 发布安装包或更新包，链接附带时效性和密码保护
+- **内部工具** — 团队内快速分享构建产物、日志或调试文件
+- **静态站点配套** — 固定下载链接嵌入前端页面，更新文件时无需修改页面代码
+- **自托管隐私** — 文件不上传第三方，数据完全自主掌控
 
 ## 快速开始
 
-下载对应平台的二进制文件并运行：
-
 ```bash
-# Windows
-easydown-windows-amd64.exe
+# 下载编译好的二进制
+wget https://github.com/52op/easydown/releases/latest/download/easydown-linux-amd64.zip
+unzip easydown-linux-amd64.zip
 
-# Linux
-chmod +x easydown-linux-amd64
-./easydown-linux-amd64
-```
+# 运行（会自动生成 config.json）
+./easydown
 
-首次运行自动创建 `config.json`。
-
-## 使用
-
-### 管理后台
-
-访问 `http://localhost:8080/admin/`，默认登录凭据：
-
-| 用户名 | 密码 |
-|--------|------|
-| letvar | it0731.cn |
-
-登录后可上传文件、管理文件、修改密码和系统设置。
-
-### 嵌入静态 HTML
-
-```html
-<!-- 普通下载 -->
-<a href="http://your-server:8080/d/{fileId}">下载文件</a>
-
-<!-- 密码保护下载 -->
-<a href="http://your-server:8080/d/{fileId}">下载文件（需密码）</a>
-```
-
-### 浏览器直接访问
-
-```
-http://your-server:8080/d/{fileId}
+# 打开浏览器访问 http://localhost:8085/admin/
+# 默认账号密码： admin / admin123
 ```
 
 ## 配置
 
-`config.json` 在首次运行时自动生成：
+编辑 `config.json`：
 
-```json
-{
-  "admin_user": "letvar",
-  "admin_password_hash": "$2a$10$...",
-  "port": 8080,
-  "upload_dir": "uploads",
-  "data_file": "data.json",
-  "token_secret": "随机十六进制字符串",
-  "default_ttl": 300
-}
-```
-
-| 字段 | 说明 | 修改后生效方式 |
-|------|------|---------------|
-| `admin_user` | 管理员用户名 | 即时生效 |
-| `admin_password_hash` | bcrypt 哈希后的密码 | 即时生效 |
-| `port` | 监听端口 | 需重启 |
-| `upload_dir` | 上传文件存储目录 | 需重启 |
-| `default_ttl` | 下载链接默认有效期（秒） | 即时生效 |
-
-> 用户名和密码也可以在管理后台修改，修改后自动写入配置文件。
-
-## 原理
-
-```
-用户点击 /d/{fileId}
-  ├─ 有密码 → 显示密码输入页 → POST 提交密码
-  └─ 无密码 → 自动签发 Token
-       ↓
-  302 跳转到 /d/{fileId}/dl/{token}
-       ├─ Token 有效（默认 300 秒）→ 下载文件
-       └─ Token 过期 → 显示"链接已过期，返回重新获取"
-```
-
-- Token 使用 **HMAC-SHA256** 签名，内嵌过期时间，服务端无需存储
-- 密码使用 **bcrypt** 哈希存储
-
-## 从源码构建
-
-```bash
-git clone https://github.com/yourname/easydown.git
-cd easydown
-
-# Windows
-go build -ldflags="-s -w" -o easydown.exe .
-
-# Linux / macOS
-GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o easydown .
-```
+| 字段 | 说明 | 默认值 |
+|------|------|--------|
+| `port` | 监听端口 | `8085` |
+| `admin_user` | 管理员用户名 | `admin` |
+| `admin_password` | 管理员密码 | `admin123` |
+| `default_ttl` | 下载链接默认有效期（秒） | `3600` |
+| `upload_dir` | 文件存储目录 | `uploads` |
+| `data_file` | 文件记录数据文件 | `data.json` |
+| `download_base_url` | 下载链接地址前缀（可选） | `""` |
+| `auth_mode` | 认证模式：`local` 或 `sso` | `local` |
 
 ## License
 

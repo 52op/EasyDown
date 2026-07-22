@@ -63,7 +63,20 @@ func adminAuth(cfg *AppConfig) gin.HandlerFunc {
 		token, err := c.Cookie("admin_session")
 		if err != nil || !verifySessionToken(token, cfg.CurrentAdminUser(), cfg.TokenSecret) {
 			if c.Request.Method == "GET" {
-				c.Redirect(http.StatusFound, "/admin/login")
+				data := gin.H{}
+				if cfg.AuthMode == "sso" && cfg.SSOIssuer != "" {
+					scheme := "http"
+					if fwd := c.GetHeader("X-Forwarded-Proto"); fwd == "https" {
+						scheme = "https"
+					} else if c.Request.TLS != nil {
+						scheme = "https"
+					}
+					cb := fmt.Sprintf("%s://%s/sso/v", scheme, c.Request.Host)
+					issuer := strings.TrimRight(cfg.SSOIssuer, "/")
+					data["SSOLoginURL"] = fmt.Sprintf("%s/login?redirect=%s", issuer, cb)
+					data["AuthMode"] = "sso"
+				}
+				c.HTML(http.StatusOK, "admin_login.html", data)
 				c.Abort()
 				return
 			}
@@ -76,7 +89,16 @@ func adminAuth(cfg *AppConfig) gin.HandlerFunc {
 
 func (s *Server) handleAdminLogin(c *gin.Context) {
 	if c.Request.Method == "GET" {
-		c.HTML(http.StatusOK, "admin_login.html", nil)
+		data := gin.H{}
+		if s.cfg.AuthMode == "sso" && s.cfg.SSOIssuer != "" {
+			data["SSOLoginURL"] = s.buildSSOLoginURL(c)
+			data["AuthMode"] = "sso"
+		}
+		c.HTML(http.StatusOK, "admin_login.html", data)
+		return
+	}
+	if s.cfg.AuthMode == "sso" {
+		c.HTML(http.StatusOK, "admin_login.html", gin.H{"Error": "当前为 SSO 模式，请通过统一认证登录", "SSOLoginURL": s.buildSSOLoginURL(c), "AuthMode": "sso"})
 		return
 	}
 	username := c.PostForm("username")
@@ -84,15 +106,19 @@ func (s *Server) handleAdminLogin(c *gin.Context) {
 	if username == s.cfg.CurrentAdminUser() && s.cfg.VerifyPassword(password) {
 		token := generateSessionToken(username, s.cfg.TokenSecret)
 		c.SetCookie("admin_session", token, 86400, "/", "", false, true)
-		c.Redirect(http.StatusFound, "/admin/")
+		redirectOK(c, "/admin/")
 		return
 	}
 	c.HTML(http.StatusOK, "admin_login.html", gin.H{"Error": "用户名或密码错误"})
 }
 
+func redirectOK(c *gin.Context, url string) {
+	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(`<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta http-equiv="refresh" content="0;url=`+url+`"><title>跳转中</title></head><body style="display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;font-family:sans-serif;background:#f5f7fa;color:#333;font-size:15px;">跳转中...</body></html>`))
+}
+
 func (s *Server) handleAdminLogout(c *gin.Context) {
 	c.SetCookie("admin_session", "", -1, "/", "", false, true)
-	c.Redirect(http.StatusFound, "/admin/login")
+	redirectOK(c, "/admin/login")
 }
 
 func (s *Server) handleDownloadPage(c *gin.Context) {
@@ -143,7 +169,7 @@ func (s *Server) handleVerifyPassword(c *gin.Context) {
 	}
 	password := c.PostForm("password")
 	if !checkPassword(password, f.PasswordHash) {
-		c.Redirect(http.StatusFound, fmt.Sprintf("/d/%s?error=1", id))
+		redirectOK(c, fmt.Sprintf("/d/%s?error=1", id))
 		return
 	}
 	token := GenerateToken(id, s.cfg.TokenSecret, f.TokenExpireSecs)
@@ -185,12 +211,14 @@ func (s *Server) handleDownloadFile(c *gin.Context) {
 func (s *Server) handleAdminPage(c *gin.Context) {
 	files := s.store.List()
 	c.HTML(http.StatusOK, "admin.html", gin.H{
-		"Files":      files,
-		"AdminUser":  s.cfg.CurrentAdminUser(),
-		"DefaultTTL": s.cfg.DefaultTTL,
-		"Port":       s.cfg.Port,
-		"UploadDir":  s.cfg.UploadDir,
-		"DataFile":   s.cfg.DataFile,
+		"Files":           files,
+		"AdminUser":       s.cfg.CurrentAdminUser(),
+		"DefaultTTL":      s.cfg.DefaultTTL,
+		"Port":            s.cfg.Port,
+		"UploadDir":       s.cfg.UploadDir,
+		"DataFile":        s.cfg.DataFile,
+		"AuthMode":        s.cfg.AuthMode,
+		"DownloadBaseURL": s.cfg.DownloadBaseURL,
 	})
 }
 
@@ -203,6 +231,7 @@ func (s *Server) handleAdminUpload(c *gin.Context) {
 
 	password := c.PostForm("password")
 	ttlStr := c.PostForm("ttl")
+	alias := c.PostForm("alias")
 	ttl := s.cfg.DefaultTTL
 	if ttlStr != "" {
 		if v, err := strconv.Atoi(ttlStr); err == nil && v > 0 {
@@ -234,6 +263,7 @@ func (s *Server) handleAdminUpload(c *gin.Context) {
 	record := &FileRecord{
 		ID:              id,
 		Filename:        file.Filename,
+		Alias:           alias,
 		StoredPath:      storedPath,
 		Size:            osStat.Size(),
 		PasswordHash:    passwordHash,
@@ -242,25 +272,26 @@ func (s *Server) handleAdminUpload(c *gin.Context) {
 	}
 	s.store.Add(record)
 
-	c.Redirect(http.StatusFound, "/admin/")
+	redirectOK(c, "/admin/")
 }
 
 func (s *Server) handleAdminDelete(c *gin.Context) {
 	id := c.Param("id")
 	f := s.store.Get(id)
 	if f == nil {
-		c.Redirect(http.StatusFound, "/admin/")
+		redirectOK(c, "/admin/")
 		return
 	}
 	os.Remove(f.StoredPath)
 	s.store.Delete(id)
-	c.Redirect(http.StatusFound, "/admin/")
+	redirectOK(c, "/admin/")
 }
 
 func (s *Server) handleAdminSettings(c *gin.Context) {
 	username := c.PostForm("admin_user")
 	password := c.PostForm("admin_password")
 	ttlStr := c.PostForm("default_ttl")
+	downloadBaseURL := c.PostForm("download_base_url")
 
 	if username != "" {
 		s.cfg.SetAdminUser(username)
@@ -273,7 +304,64 @@ func (s *Server) handleAdminSettings(c *gin.Context) {
 			s.cfg.SetDefaultTTL(v)
 		}
 	}
+	s.cfg.SetDownloadBaseURL(downloadBaseURL)
 
 	_ = s.cfg.Save()
-	c.Redirect(http.StatusFound, "/admin/")
+	redirectOK(c, "/admin/")
+}
+
+func (s *Server) handleAdminReupload(c *gin.Context) {
+	id := c.Param("id")
+	f := s.store.Get(id)
+	if f == nil {
+		redirectOK(c, "/admin/")
+		return
+	}
+	file, err := c.FormFile("file")
+	if err != nil {
+		redirectOK(c, "/admin/")
+		return
+	}
+	os.Remove(f.StoredPath)
+	ext := filepath.Ext(file.Filename)
+	storedName := id + ext
+	storedPath := filepath.Join(s.cfg.UploadDir, storedName)
+	if err := c.SaveUploadedFile(file, storedPath); err != nil {
+		c.String(http.StatusInternalServerError, "文件保存失败")
+		return
+	}
+	osStat, _ := os.Stat(storedPath)
+	f.Filename = file.Filename
+	f.StoredPath = storedPath
+	f.Size = osStat.Size()
+	s.store.Update(f)
+	redirectOK(c, "/admin/")
+}
+
+func (s *Server) handleAdminUpdate(c *gin.Context) {
+	id := c.Param("id")
+	f := s.store.Get(id)
+	if f == nil {
+		redirectOK(c, "/admin/")
+		return
+	}
+
+	alias := c.PostForm("alias")
+	password := c.PostForm("password")
+	ttlStr := c.PostForm("ttl")
+
+	f.Alias = alias
+	if password != "" {
+		if hash, err := hashPassword(password); err == nil {
+			f.PasswordHash = hash
+		}
+	}
+	if ttlStr != "" {
+		if v, err := strconv.Atoi(ttlStr); err == nil && v > 0 {
+			f.TokenExpireSecs = v
+		}
+	}
+
+	s.store.Update(f)
+	redirectOK(c, "/admin/")
 }
